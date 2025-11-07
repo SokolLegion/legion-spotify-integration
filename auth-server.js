@@ -81,41 +81,41 @@ const server = http.createServer(async (req, res) => {
 	}
 
 	if (pathname === '/token' && req.method === 'POST') {
-		let body = '';
-		req.on('data', chunk => body += chunk);
+		let requestBody = '';
+		req.on('data', chunk => requestBody += chunk);
 		req.on('end', async () => {
 			try {
-				const { code } = JSON.parse(body);
+				const { code } = JSON.parse(requestBody);
 
 				const params = new URLSearchParams();
 				params.append('grant_type', 'authorization_code');
 				params.append('code', code);
 				params.append('redirect_uri', CONFIG.spotify.redirectUri);
 
-				const authString = Buffer.from(
+				const auth = Buffer.from(
 					`${CONFIG.spotify.clientId}:${CONFIG.spotify.clientSecret}`
 				).toString('base64');
 
 				console.log('🔄 Exchanging authorization code for tokens...');
 
-				const response = await fetch('https://accounts.spotify.com/api/token', {
+				const res = await fetch('https://accounts.spotify.com/api/token', {
 					method: 'POST',
 					headers: {
-						'Authorization': `Basic ${authString}`,
+						'Authorization': `Basic ${auth}`,
 						'Content-Type': 'application/x-www-form-urlencoded'
 					},
 					body: params
 				});
 
-				const data = await response.json();
+				const data = await res.json();
 
-				if (response.ok) {
+				if (res.ok) {
 					console.log('✅ Access token obtained successfully!');
 					res.writeHead(200, { 'Content-Type': 'application/json' });
 					res.end(JSON.stringify(data));
 				} else {
 					console.error('❌ Token exchange failed:', data);
-					res.writeHead(response.status, { 'Content-Type': 'application/json' });
+					res.writeHead(res.status, { 'Content-Type': 'application/json' });
 					res.end(JSON.stringify(data));
 				}
 			} catch (error) {
@@ -127,40 +127,40 @@ const server = http.createServer(async (req, res) => {
 	}
 
 	if (pathname === '/refresh' && req.method === 'POST') {
-		let body = '';
-		req.on('data', chunk => body += chunk);
+		let requestBody = '';
+		req.on('data', chunk => requestBody += chunk);
 		req.on('end', async () => {
 			try {
-				const { refresh_token } = JSON.parse(body);
+				const { refresh_token } = JSON.parse(requestBody);
 
 				const params = new URLSearchParams();
 				params.append('grant_type', 'refresh_token');
 				params.append('refresh_token', refresh_token);
 
-				const authString = Buffer.from(
+				const auth = Buffer.from(
 					`${CONFIG.spotify.clientId}:${CONFIG.spotify.clientSecret}`
 				).toString('base64');
 
 				console.log('🔄 Refreshing access token...');
 
-				const response = await fetch('https://accounts.spotify.com/api/token', {
+				const res = await fetch('https://accounts.spotify.com/api/token', {
 					method: 'POST',
 					headers: {
-						'Authorization': `Basic ${authString}`,
+						'Authorization': `Basic ${auth}`,
 						'Content-Type': 'application/x-www-form-urlencoded'
 					},
 					body: params
 				});
 
-				const data = await response.json();
+				const data = await res.json();
 
-				if (response.ok) {
+				if (res.ok) {
 					console.log('✅ Token refreshed successfully!');
 					res.writeHead(200, { 'Content-Type': 'application/json' });
 					res.end(JSON.stringify(data));
 				} else {
 					console.error('❌ Token refresh failed:', data);
-					res.writeHead(response.status, { 'Content-Type': 'application/json' });
+					res.writeHead(res.status, { 'Content-Type': 'application/json' });
 					res.end(JSON.stringify(data));
 				}
 			} catch (error) {

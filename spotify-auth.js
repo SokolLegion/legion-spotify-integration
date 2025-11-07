@@ -1,11 +1,9 @@
-const DEBUG_MODE = true;
-
 const SpotifyAuth = {
 	ACCESS_TOKEN_KEY: 'spotify_access_token',
 	REFRESH_TOKEN_KEY: 'spotify_refresh_token',
 	TOKEN_EXPIRY_KEY: 'spotify_token_expiry',
 
-	async initialize() {
+	async initializeSpotifyAuth() {
 		if (DEBUG_MODE) console.log('Initializing Spotify authentication...');
 
 		const urlParams = new URLSearchParams(window.location.search);
@@ -54,7 +52,7 @@ const SpotifyAuth = {
 		const tokenUrl = 'http://localhost:8888/token';
 
 		try {
-			const response = await fetch(tokenUrl, {
+			const res = await fetch(tokenUrl, {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json'
@@ -62,11 +60,11 @@ const SpotifyAuth = {
 				body: JSON.stringify({ code })
 			});
 
-			if (!response.ok) {
-				throw new Error(`Token exchange failed: ${response.status}`);
+			if (!res.ok) {
+				throw new Error(`Token exchange failed: ${res.status}`);
 			}
 
-			const data = await response.json();
+			const data = await res.json();
 			this.storeTokens(data.access_token, data.refresh_token, data.expires_in);
 
 			if (DEBUG_MODE) console.log('Tokens obtained successfully!');
@@ -85,7 +83,7 @@ const SpotifyAuth = {
 		const refreshUrl = 'http://localhost:8888/refresh';
 
 		try {
-			const response = await fetch(refreshUrl, {
+			const res = await fetch(refreshUrl, {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json'
@@ -93,11 +91,11 @@ const SpotifyAuth = {
 				body: JSON.stringify({ refresh_token: refreshToken })
 			});
 
-			if (!response.ok) {
-				throw new Error(`Token refresh failed: ${response.status}`);
+			if (!res.ok) {
+				throw new Error(`Token refresh failed: ${res.status}`);
 			}
 
-			const data = await response.json();
+			const data = await res.json();
 			this.storeTokens(data.access_token, refreshToken, data.expires_in);
 
 			if (DEBUG_MODE) console.log('Token refreshed successfully!');

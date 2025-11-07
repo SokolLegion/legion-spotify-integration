@@ -1,5 +1,3 @@
-const DEBUG_MODE = true;
-
 const SpotifyPlayer = {
 	currentTrackId: null,
 	pollInterval: null,
@@ -35,69 +33,64 @@ const SpotifyPlayer = {
 		}
 
 		try {
-			const response = await fetch('https://api.spotify.com/v1/me/player/currently-playing', {
+			const res = await fetch('https://api.spotify.com/v1/me/player/currently-playing', {
 				headers: {
 					'Authorization': `Bearer ${token}`
 				}
 			});
 
-			if (response.status === 204 || response.status === 202) {
-				this.handleNoTrackPlaying();
+			if (res.status === 204 || res.status === 202) {
+				this.handleNoTrack();
 				return;
 			}
 
-			if (response.status === 401) {
+			if (res.status === 401) {
 				if (DEBUG_MODE) console.log('Token expired, refreshing...');
 				await SpotifyAuth.refreshAccessToken();
 				return;
 			}
 
-			if (!response.ok) {
-				throw new Error(`API request failed: ${response.status}`);
-			}
+			if (!res.ok) throw new Error(`API request failed: ${res.status}`);
 
-			const data = await response.json();
-			this.handleTrackData(data);
+			const state = await res.json();
+			this.handleTrackData(state);
 		} catch (error) {
 			console.error('Error fetching current track:', error);
 		}
 	},
 
-	handleTrackData(data) {
-		if (!data || !data.item) {
-			this.handleNoTrackPlaying();
+	handleTrackData(state) {
+		if (!state || !state.item) {
+			this.handleNoTrack();
 			return;
 		}
 
-		const track = data.item;
+		const track = state.item;
 		const trackId = track.id;
-		const isNewTrack = trackId !== this.currentTrackId;
+		const isNew = trackId !== this.currentTrackId;
 
-		if (isNewTrack) {
+		if (isNew) {
 			if (DEBUG_MODE) console.log('New track detected:', track.name);
 			this.currentTrackId = trackId;
-			this.updateUI(track, data.progress_ms, data.is_playing);
-
-			if (window.EmojiAnimator) {
-				const tempo = this.estimateTempo(track);
-				EmojiAnimator.onTrackChange(tempo);
-			}
+			this.updateUI(track, state.progress_ms, state.is_playing);
 		}
 
-		this.currentProgress = data.progress_ms;
+		this.currentProgress = state.progress_ms;
 		this.trackDuration = track.duration_ms;
 		this.lastUpdateTime = Date.now();
 
-		if (data.is_playing) {
+		if (state.is_playing) {
 			this.startProgressAnimation();
+			if (window.AudioVisualizer) AudioVisualizer.resume();
 		} else {
 			this.stopProgressAnimation();
+			if (window.AudioVisualizer) AudioVisualizer.pause();
 		}
 
 		this.updateProgressBar();
 	},
 
-	handleNoTrackPlaying() {
+	handleNoTrack() {
 		if (DEBUG_MODE) console.log('No track currently playing');
 		document.getElementById('songTitle').textContent = 'No song playing';
 		document.getElementById('artistName').textContent = 'Play something on Spotify';
@@ -105,8 +98,10 @@ const SpotifyPlayer = {
 		this.currentTrackId = null;
 		this.stopProgressAnimation();
 
-		if (window.EmojiAnimator) {
-			EmojiAnimator.stop();
+		if (window.AudioVisualizer) {
+			AudioVisualizer.applySpotifyAudioFeatures({ energy: 0.1, tempo: 60, loudness: -60 });
+			AudioVisualizer.setBeats([]);
+			AudioVisualizer.pause();
 		}
 	},
 
@@ -149,6 +144,10 @@ const SpotifyPlayer = {
 			this.lastUpdateTime = Date.now();
 
 			this.updateProgressBar();
+
+			if (window.AudioVisualizer) {
+				AudioVisualizer.updatePlaybackPosition(this.currentProgress);
+			}
 		}, 100);
 	},
 
@@ -165,22 +164,5 @@ const SpotifyPlayer = {
 		const progressBar = document.getElementById('progressBar');
 		const percentage = (this.currentProgress / this.trackDuration) * 100;
 		progressBar.style.width = `${Math.min(percentage, 100)}%`;
-	},
-
-	estimateTempo(track) {
-		if (track.tempo) {
-			return track.tempo;
-		}
-
-		const artistNames = track.artists.map(a => a.name.toLowerCase()).join(' ');
-		const trackName = track.name.toLowerCase();
-
-		if (artistNames.includes('metal') || trackName.includes('metal')) {
-			return 'fast';
-		} else if (artistNames.includes('lofi') || trackName.includes('chill') || trackName.includes('slow')) {
-			return 'slow';
-		}
-
-		return 'normal';
 	}
 };
